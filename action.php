@@ -143,7 +143,7 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
     }
 
     private function addEsmScript(Doku_Event $event, string $version, string $init): void {
-        $data = "import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid{$version}/dist/mermaid.esm.min.mjs';{$init}";
+        $data = "import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid{$version}/dist/mermaid.esm.min.mjs';window.mermaid = mermaid;{$init}";
         $event->data['script'][] = [
             'type'    => 'module',
             'charset' => 'utf-8',
