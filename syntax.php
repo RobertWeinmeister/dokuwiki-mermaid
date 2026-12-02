@@ -202,7 +202,7 @@ class syntax_plugin_mermaid extends \dokuwiki\Extension\SyntaxPlugin
                         $this->currentMermaidIsLocked = false;
                     }
 
-                    $israwmode = isset($explodedMatch[1]) && strpos($explodedMatch[1], 'raw') !== false;
+                    $israwmode = isset($explodedMatch[1]) && trim($explodedMatch[1]) === 'raw';
                     if($israwmode)
                     {
                         array_shift($explodedMatch);
