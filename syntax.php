@@ -229,7 +229,7 @@ class syntax_plugin_mermaid extends \dokuwiki\Extension\SyntaxPlugin
                         $instructions = $this->p_get_instructions($this->protectBracketsFromDokuWiki($match));
                         if (isset($instructions[2][1][0]) &&
                             is_string($instructions[2][1][0]) &&
-                            strpos($instructions[2][1][0], "gantt"))
+                            preg_match('/^\s*gantt\b/m', $instructions[2][1][0]))
                         {
                             $instructions = $this->processGanttLinks($instructions);
                         }
