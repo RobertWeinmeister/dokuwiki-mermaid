@@ -64,7 +64,8 @@ class syntax_plugin_mermaid extends \dokuwiki\Extension\SyntaxPlugin
         
             // insert the click event
             $click_reference = '';
-            if (preg_match('/(?<=:\s)\S+(?=,)/', $modified_instructions[$i+1][1][0], $output_array)) {
+            $followingText = $modified_instructions[$i+1][1][0] ?? null;
+            if (is_string($followingText) && preg_match('/(?<=:\s)\S+(?=,)/', $followingText, $output_array)) {
                 $click_reference = $output_array[0];
             }
 
@@ -199,7 +200,7 @@ class syntax_plugin_mermaid extends \dokuwiki\Extension\SyntaxPlugin
                 case DOKU_LEXER_UNMATCHED:
                     $explodedMatch = explode("\n", $match);
 
-                    if(str_starts_with($explodedMatch[1], '%%<svg'))
+                    if(isset($explodedMatch[1]) && str_starts_with($explodedMatch[1], '%%<svg'))
                     {
                         $this->currentMermaidIsLocked = true;
                         $this->mermaidContent = $this->mermaidContentIfLocked . substr($explodedMatch[1], 2);
