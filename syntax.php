@@ -172,6 +172,14 @@ class syntax_plugin_mermaid extends \dokuwiki\Extension\SyntaxPlugin
     }
 
     /**
+     * Allow only 'auto' or a plain CSS length (e.g. 500px, 50%, 20.5em); anything else becomes 'auto'
+     */
+    private function sanitizeCssLength(string $value): string
+    {
+        return preg_match('/^(auto|\d+(\.\d+)?(px|%|em|rem|vw|vh|pt|cm|mm|in)?)$/i', $value) ? $value : 'auto';
+    }
+
+    /**
     * Render xhtml output or metadata
     */
     function render($mode, Doku_Renderer $renderer, $indata)
@@ -182,8 +190,8 @@ class syntax_plugin_mermaid extends \dokuwiki\Extension\SyntaxPlugin
                 case DOKU_LEXER_ENTER:
                     $this->mermaidCounter++;
                     $values = explode(" ", $match);
-                    $divwidth = count($values) < 2 ? 'auto' : $values[1];
-                    $divheight = count($values) < 3 ? 'auto' : substr($values[2], 0, -1);
+                    $divwidth = $this->sanitizeCssLength(count($values) < 2 ? 'auto' : rtrim($values[1], '>'));
+                    $divheight = $this->sanitizeCssLength(count($values) < 3 ? 'auto' : rtrim($values[2], '>'));
                     $this->mermaidContent .= '<div id="mermaidContainer'.$this->mermaidCounter.'" style="position: relative; width:'.$divwidth.'; height:'.$divheight.'">';
                     $this->mermaidContentIfLocked = $this->mermaidContent . '<span class="mermaidlocked" id=mermaidContent'.$this->mermaidCounter.' style="width:'.$divwidth.'; height:'.$divheight.'">';
                     $this->mermaidContent .= '<span class="mermaid" id=mermaidContent'.$this->mermaidCounter.' style="width:'.$divwidth.'; height:'.$divheight.'">';
