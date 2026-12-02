@@ -128,11 +128,17 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
         exit();
     }
 
-    private function addLocalScript(Doku_Event $event): void {
+    private function addLocalScript(Doku_Event $event, string $init): void {
         $event->data['script'][] = [
             'type'    => 'text/javascript',
             'charset' => 'utf-8',
             'src'     => DOKU_BASE . 'lib/plugins/mermaid/mermaid.min.js',
+        ];
+
+        $event->data['script'][] = [
+            'type'    => 'text/javascript',
+            'charset' => 'utf-8',
+            '_data'   => $init,
         ];
     }
 
@@ -184,6 +190,8 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
      * @param mixed $param Unused parameter.
      */
     public function load(Doku_Event $event, $param): void {
+        global $ACT;
+
          // only load mermaid if it is needed
         if ('edit'!=$ACT  &&  !$this->pageIncludesMermaid()) {
             return;
@@ -214,7 +222,7 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
 
         // add the appropriate Mermaid script based on the location configuration
         match ($location) {
-            'local' => $this->addLocalScript($event),
+            'local' => $this->addLocalScript($event, $init),
             'latest', 'remote1096', 'remote1095', 'remote1091', 'remote108', 'remote106', 'remote104', 'remote103', 'remote102', 'remote101', 'remote100' 
                 => $this->addEsmScript($event, $versions[$location], $init),
             'remote94', 'remote943', 'remote93' 
