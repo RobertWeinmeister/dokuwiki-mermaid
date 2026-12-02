@@ -131,6 +131,11 @@ class syntax_plugin_mermaid extends \dokuwiki\Extension\SyntaxPlugin
     }
 
     /** @inheritDoc */
+    function getPType(): string {
+        return 'block';
+    }
+
+    /** @inheritDoc */
     function getSort(): int {
         return 150;
     }
