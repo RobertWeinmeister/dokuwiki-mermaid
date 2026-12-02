@@ -28,27 +28,29 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
         return checklock($ID);
     }
 
-    private function lockMermaidDiagram(string $wikitext): string {
+    /** Returns the new wikitext, or null if the diagram index does not exist. */
+    private function lockMermaidDiagram(string $wikitext, int $index, string $svg): ?string {
         preg_match_all('/<mermaid.*?>(.*?)<\/mermaid>/s', $wikitext, $matches, PREG_OFFSET_CAPTURE);
-    
-        if (is_array($matches) && count($matches[0]) > (int)$_REQUEST['mermaidindex']) {
-            $whereToInsert = $matches[1][(int)$_REQUEST['mermaidindex']][1];
-            return substr($wikitext, 0, $whereToInsert) . "\n%%" . urldecode($_REQUEST['svg']) . "\n" . substr($wikitext, $whereToInsert);
+
+        if ($index < 0 || $index >= count($matches[0])) {
+            return null;
         }
-    
-        echo json_encode(['status' => 'failure', 'data' => ['Could not lock the Mermaid diagram as the request could not be matched.']]);
-        exit();
+
+        $whereToInsert = $matches[1][$index][1];
+        return substr($wikitext, 0, $whereToInsert) . "\n%%" . $svg . "\n" . substr($wikitext, $whereToInsert);
     }
-    
-    private function unlockMermaidDiagram(string $wikitext): string {
-        $newWikitext = str_replace("\n%%" . urldecode($_REQUEST['svg']) . "\n", '', $wikitext, $count);
-    
-        if ($count !== 1) {
-            echo json_encode(['status' => 'failure', 'data' => ['Could not unlock the Mermaid diagram as the request could not be matched.']]);
-            exit();
-        }
-    
-        return $newWikitext;
+
+    /** Returns the new wikitext, or null if the SVG was not found exactly once. */
+    private function unlockMermaidDiagram(string $wikitext, string $svg): ?string {
+        $newWikitext = str_replace("\n%%" . $svg . "\n", '', $wikitext, $count);
+
+        return $count === 1 ? $newWikitext : null;
+    }
+
+    private function respond(bool $success, string $message = ''): void {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['status' => $success ? 'success' : 'failure', 'data' => $success ? [] : [$message]]);
+        exit();
     }
     
     private function isWikiTextChanged(string $wikitext, string $newWikitext): bool {
@@ -62,70 +64,50 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
     }
 
     public function handleAjaxRequest(Doku_Event $event, $param): void {
+        global $INPUT;
+
         if ($event->data !== 'plugin_mermaid') {
             return;
         }
         $event->stopPropagation();
         $event->preventDefault();
 
-        if (!isset($_REQUEST['mermaidindex']) || !isset($_REQUEST['svg'])) {
-            echo json_encode(['status' => 'failure', 'data' => ['Missing required parameters.']]);
-            exit();
+        $mode = $INPUT->str('mode');
+        if (!$INPUT->has('mermaidindex') || !$INPUT->has('svg') || !$INPUT->has('pageid') || !in_array($mode, ['lock', 'unlock'], true)) {
+            $this->respond(false, 'Missing or invalid parameters.');
         }
 
         if (!checkSecurityToken()) {
-            echo json_encode(['status' => 'failure', 'data' => ['Invalid security token.\nReload the page and try again.']]);
-            exit();
+            $this->respond(false, "Invalid security token.\nReload the page and try again.");
         }
 
-        $ID = cleanID(urldecode($_REQUEST['pageid']));
+        $ID = cleanID(urldecode($INPUT->str('pageid')));
 
         if(!$this->hasPermissionToEdit($ID)) {
-            echo json_encode(['status' => 'failure', 'data' => ['You do not have permission to edit this file.\nAccess was denied.']]);
-            exit();
+            $this->respond(false, "You do not have permission to edit this file.\nAccess was denied.");
         }
 
         if($this->isPageLocked($ID)) {
-            echo json_encode(['status' => 'failure', 'data' => ['The page is currently locked.\nTry again later.']]);
-            exit();
+            $this->respond(false, "The page is currently locked.\nTry again later.");
         }
 
         $wikitext = rawWiki($ID);
-        $newWikitext = $wikitext;
+        $svg = urldecode($INPUT->str('svg'));
 
-        if($_REQUEST['mode'] === 'lock') {
-            preg_match_all('/<mermaid.*?>(.*?)<\/mermaid>/s', $wikitext, $matches, PREG_OFFSET_CAPTURE);
+        $newWikitext = $mode === 'lock'
+            ? $this->lockMermaidDiagram($wikitext, $INPUT->int('mermaidindex', -1), $svg)
+            : $this->unlockMermaidDiagram($wikitext, $svg);
 
-            if(is_array($matches) && count($matches[0]) > $_REQUEST['mermaidindex'])
-            {
-                $whereToInsert = $matches[1][$_REQUEST['mermaidindex']][1];
-                $newWikitext = substr($wikitext, 0, $whereToInsert) . "\n%%" . urldecode($_REQUEST['svg']) . "\n" . substr($wikitext, $whereToInsert);
-            }
-            else
-            {
-                echo json_encode(['status' => 'failure', 'data' => ['Could not lock the Mermaid diagram as the request could not be matched.']]);
-                exit();
-            }
+        if ($newWikitext === null) {
+            $this->respond(false, "Could not {$mode} the Mermaid diagram as the request could not be matched.");
         }
 
-        if($_REQUEST['mode'] == 'unlock')
-        {
-            $newWikitext = str_replace("\n%%" . urldecode($_REQUEST['svg']) . "\n", '', $wikitext, $count);
-            if($count != 1)
-            {
-                echo json_encode(['status' => 'failure', 'data' => ['Could not unlock the Mermaid diagram as the request could not be matched.']]);
-                exit();
-            }
+        if ($this->isWikiTextChanged($wikitext, $newWikitext)) {
+            $this->saveWikiChanges($ID, $newWikitext, $mode);
+            $this->respond(true);
         }
 
-        if($this->isWikiTextChanged($wikitext, $newWikitext)) {
-            $this->saveWikiChanges($ID, $newWikitext, $_REQUEST['mode']);
-            echo json_encode(['status' => 'success', 'data' => []]);
-        } else{
-            echo json_encode(['status' => 'failure', 'data' => ['Could not ' . $_REQUEST['mode'] . ' the Mermaid diagram.']]);
-        }
-        
-        exit();
+        $this->respond(false, "Could not {$mode} the Mermaid diagram.");
     }
 
     private function addLocalScript(Doku_Event $event, string $init): void {
@@ -200,7 +182,12 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
         $theme = $this->getConf('theme');
         $look = $this->getConf('look');
         $logLevel = $this->getConf('logLevel');
-        $init = "mermaid.initialize({startOnLoad: true, logLevel: '$logLevel', theme: '$theme', look: '$look'});";
+        $init = 'mermaid.initialize(' . json_encode([
+            'startOnLoad' => true,
+            'logLevel'    => $logLevel,
+            'theme'       => $theme,
+            'look'        => $look,
+        ], JSON_HEX_TAG | JSON_HEX_AMP) . ');';
 
         $location = $this->getConf('location');
         $versions = [
@@ -284,8 +271,8 @@ document.addEventListener('DOMContentLoaded', function() {
             call: 'plugin_mermaid',
             mode: mode,
             mermaidindex: index,
-            pageid: '".getID()."',
-            sectok: '".getSecurityToken()."',
+            pageid: ".json_encode(getID(), JSON_HEX_TAG | JSON_HEX_AMP).",
+            sectok: ".json_encode(getSecurityToken(), JSON_HEX_TAG | JSON_HEX_AMP).",
             svg: encodeURIComponent(mermaidSvg)
         },
         function(response) {

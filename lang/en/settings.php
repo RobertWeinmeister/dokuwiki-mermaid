@@ -43,7 +43,7 @@
      CONFIG_THEME . '_o_base' => 'base',
      CONFIG_THEME . '_o_mc' => 'mc',
      CONFIG_THEME . '_o_neo' => 'neo',
-     CONFIG_THEME . '_o_neo_dark' => 'neo-dark',
+     CONFIG_THEME . '_o_neo-dark' => 'neo-dark',
      
      // Look settings
      CONFIG_LOOK => 'Default look',
