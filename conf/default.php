@@ -14,7 +14,7 @@ if (!defined('DOKU_INC')) {
 require_once __DIR__ . '/config_keys.php';
 
 $conf = [
-    CONFIG_LOCATION  => 'latest',
+    CONFIG_LOCATION  => 'local',
     CONFIG_THEME     => 'default',
     CONFIG_LOOK      => 'classic',
     CONFIG_LOG_LEVEL => 'error',
