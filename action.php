@@ -73,6 +73,11 @@ class action_plugin_mermaid extends \dokuwiki\Extension\ActionPlugin
             exit();
         }
 
+        if (!checkSecurityToken()) {
+            echo json_encode(['status' => 'failure', 'data' => ['Invalid security token.\nReload the page and try again.']]);
+            exit();
+        }
+
         $ID = cleanID(urldecode($_REQUEST['pageid']));
 
         if(!$this->hasPermissionToEdit($ID)) {
@@ -272,6 +277,7 @@ document.addEventListener('DOMContentLoaded', function() {
             mode: mode,
             mermaidindex: index,
             pageid: '".getID()."',
+            sectok: '".getSecurityToken()."',
             svg: encodeURIComponent(mermaidSvg)
         },
         function(response) {
